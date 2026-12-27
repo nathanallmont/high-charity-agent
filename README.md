@@ -61,7 +61,7 @@ sudo systemctl enable --now high-charity-agent
 | When a packet was heard, how strongly, its type and the repeaters it passed | Message contents |
 | From adverts, which nodes broadcast themselves: name, type, key and position | Your radio's private key, contacts or location |
 
-The agent never transmits on your radio. It sends every 5 minutes over an encrypted connection, and keeps up to 20,000 packets while your internet is down.
+The agent never transmits on your radio. It sends every 5 minutes over an encrypted connection, and keeps up to 20,000 packets while your internet is down. Once a day it asks high-charity.online where to send, so High Charity can move without you doing anything.
 
 If your radio broadcasts its own position in adverts, other people's radios can already hear it; that is a setting on your radio.
 
