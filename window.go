@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +22,9 @@ var page []byte
 //go:embed logo.svg
 var logo []byte
 
+//go:embed fonts/*.woff2
+var fonts embed.FS
+
 const windowPort = 8462
 
 // handler serves the window to this computer only; another website cannot read it or press its buttons.
@@ -35,6 +38,7 @@ func handler(a *agent, addr string, quit func()) http.Handler {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		_, _ = w.Write(logo)
 	})
+	mux.Handle("GET /fonts/", http.FileServerFS(fonts))
 	mux.HandleFunc("GET /state", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(a.snapshot())
@@ -52,7 +56,7 @@ func handler(a *agent, addr string, quit func()) http.Handler {
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; font-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
 		if r.Host != addr || (r.Method != http.MethodGet && r.Header.Get("Origin") != "http://"+addr) {
 			http.Error(w, "not allowed", http.StatusForbidden)
 			return
@@ -95,7 +99,7 @@ func openWindow(url string) {
 	if runtime.GOOS == "windows" {
 		for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
 			edge := filepath.Join(base, "Microsoft", "Edge", "Application", "msedge.exe")
-			if _, err := os.Stat(edge); base != "" && err == nil && exec.Command(edge, "--app="+url, "--window-size=440,640").Start() == nil {
+			if _, err := os.Stat(edge); base != "" && err == nil && exec.Command(edge, "--app="+url, "--window-size=460,720").Start() == nil {
 				return
 			}
 		}

@@ -35,6 +35,11 @@ jobs:
         with:
           go-version: 1.27.5
       - run: gofmt -d . | tee /tmp/fmt && test ! -s /tmp/fmt
+      - name: Add the icon and details to the Windows program
+        run: >
+          go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 --icon icon.ico --manifest gui
+          --product-name "High Charity Packet Collection Agent" --file-description "High Charity Packet Collection Agent"
+          --product-version "${GITHUB_REF_NAME#v}" --file-version "${GITHUB_REF_NAME#v}"
       - name: Build each download
         run: |
           v="${GITHUB_REF_NAME#v}"

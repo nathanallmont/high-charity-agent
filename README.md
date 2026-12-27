@@ -77,4 +77,4 @@ If your radio broadcasts its own position in adverts, other people's radios can 
 
 Quit the agent and delete it. Your key and anything unsent are in `high-charity-agent` inside `%AppData%` (Windows) or `~/.config` (Linux).
 
-MIT licence.
+MIT licence. The lettering is Bebas Neue and Manrope, under the SIL Open Font License (see `fonts`).

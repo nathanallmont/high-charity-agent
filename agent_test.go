@@ -242,6 +242,7 @@ func TestWindowIsForThisComputerOnly(t *testing.T) {
 		want                             int
 	}{
 		{"GET", "/", addr, "", "", 200},
+		{"GET", "/fonts/manrope.woff2", addr, "", "", 200},
 		{"GET", "/state", "evil.example", "", "", 403},
 		{"POST", "/key", addr, "https://evil.example", testKey, 403},
 		{"POST", "/key", addr, "", testKey, 403},
