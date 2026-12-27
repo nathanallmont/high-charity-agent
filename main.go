@@ -22,7 +22,7 @@ func main() {
 	port := flag.String("port", "", "the radio's port, such as COM3 or /dev/ttyUSB0 (found by itself when left out)")
 	key := flag.String("key", "", "save your key, then stop")
 	noWindow := flag.Bool("no-window", false, "run without opening the window")
-	url := flag.String("url", defaultURL, "High Charity's address")
+	url := flag.String("url", "", "send to this address instead of asking high-charity.online")
 	show := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *show {

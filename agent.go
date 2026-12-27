@@ -15,8 +15,9 @@ import (
 var keyShape = regexp.MustCompile(`^hc-[0-9a-f]{40}$`)
 
 type settings struct {
-	Key    string `json:"key"`
-	Paused bool   `json:"paused"`
+	Key     string   `json:"key"`
+	Paused  bool     `json:"paused"`
+	Address *Address `json:"address,omitempty"` // the last one the website gave
 }
 
 // State is what the window shows; the key itself is never in it.
@@ -42,10 +43,15 @@ type agent struct {
 	batchGap  time.Duration
 	wake      chan struct{}
 
+	lookupEvery time.Duration
+	lookupRetry time.Duration
+
 	mu    sync.Mutex
 	set   settings
 	state State
 	day   string
+	asked time.Time // when the address was last asked for
+	found bool      // whether that worked
 }
 
 func newAgent(dir, url string) (*agent, error) {
@@ -53,10 +59,18 @@ func newAgent(dir, url string) (*agent, error) {
 		return nil, err
 	}
 	a := &agent{dir: dir, queue: loadQueue(filepath.Join(dir, "waiting.json")), sender: newSender(url),
-		sendEvery: 5 * time.Minute, quietSend: 30 * time.Minute, batchGap: 15 * time.Second, wake: make(chan struct{}, 1)}
+		sendEvery: 5 * time.Minute, quietSend: 30 * time.Minute, batchGap: 15 * time.Second, wake: make(chan struct{}, 1),
+		lookupEvery: 24 * time.Hour, lookupRetry: time.Hour}
 	if b, err := os.ReadFile(filepath.Join(dir, "settings.json")); err == nil {
 		if err := json.Unmarshal(b, &a.set); err != nil {
 			log.Print("settings could not be read; paste the key in again")
+		}
+	}
+	if a.sender.lookupURL != "" && a.set.Address != nil {
+		if a.set.Address.valid() {
+			a.sender.to = *a.set.Address
+		} else {
+			a.set.Address = nil
 		}
 	}
 	a.state = State{Agent: "high-charity-agent", Version: version, Online: true, Key: "none"}
@@ -202,6 +216,7 @@ func (a *agent) run(ctx context.Context) {
 		case <-a.wake:
 		case <-time.After(wait):
 		}
+		a.findAddress(ctx)
 		wait = a.sendEvery
 		if a.send(ctx) {
 			wait = a.batchGap

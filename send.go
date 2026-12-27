@@ -10,12 +10,6 @@ import (
 	"time"
 )
 
-// High Charity's public address for listeners; the key each listener pastes in is what lets data through.
-const (
-	defaultURL = "https://snzeqixvjqrgzqkkwjwz.supabase.co"
-	publicKey  = "sb_publishable_m7zFZFmY4XV_VJLfhGL9fA_nNKJ_rnJ"
-)
-
 type reply struct {
 	OK    bool   `json:"ok"`
 	Name  string `json:"name"`
@@ -24,12 +18,21 @@ type reply struct {
 }
 
 type sender struct {
-	url    string
-	client *http.Client
+	to        Address
+	lookupURL string // empty when the address was given by hand
+	client    *http.Client
 }
 
+// newSender starts with the built-in address, or stays with the one given by hand.
 func newSender(url string) *sender {
-	return &sender{url: url, client: &http.Client{Timeout: 30 * time.Second}}
+	s := &sender{to: builtIn, lookupURL: lookupURL, client: &http.Client{
+		Timeout:       30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, // never follow to another site
+	}}
+	if url != "" {
+		s.to.URL, s.lookupURL = url, ""
+	}
+	return s
 }
 
 func (s *sender) post(ctx context.Context, key string, b Batch) (reply, error) {
@@ -41,13 +44,13 @@ func (s *sender) post(ctx context.Context, key string, b Batch) (reply, error) {
 	if err != nil {
 		return reply{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.url+"/rest/v1/rpc/listener_send", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.to.URL+"/rest/v1/rpc/listener_send", bytes.NewReader(body))
 	if err != nil {
 		return reply{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Content-Profile", "high_charity")
-	req.Header.Set("apikey", publicKey)
+	req.Header.Set("apikey", s.to.Key)
 	req.Header.Set("User-Agent", "high-charity-agent/"+version)
 	res, err := s.client.Do(req)
 	if err != nil {
