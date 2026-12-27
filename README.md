@@ -54,6 +54,10 @@ sudo systemctl enable --now high-charity-agent
 
 `journalctl -u high-charity-agent` shows what it is doing. On a desktop, http://127.0.0.1:8462 shows its window.
 
+## Updating
+
+The window says when an update is available; on a Pi or server, the log does. Quit the agent, then replace it with the new download: your key is kept. Nothing is ever installed by itself.
+
 ## What is sent
 
 | Sent | Never sent |

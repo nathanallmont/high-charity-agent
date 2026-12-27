@@ -22,16 +22,18 @@ type settings struct {
 
 // State is what the window shows; the key itself is never in it.
 type State struct {
-	Agent    string `json:"agent"`
-	Version  string `json:"version"`
-	Radio    bool   `json:"radio"`
-	Key      string `json:"key"` // none, unchecked, ok or refused
-	Name     string `json:"name"`
-	Today    int    `json:"today"`
-	Waiting  int    `json:"waiting"`
-	LastSent int64  `json:"lastSent"`
-	Online   bool   `json:"online"`
-	Paused   bool   `json:"paused"`
+	Agent      string `json:"agent"`
+	Version    string `json:"version"`
+	Radio      bool   `json:"radio"`
+	Key        string `json:"key"` // none, unchecked, ok or refused
+	Name       string `json:"name"`
+	Today      int    `json:"today"`
+	Waiting    int    `json:"waiting"`
+	LastSent   int64  `json:"lastSent"`
+	Online     bool   `json:"online"`
+	Paused     bool   `json:"paused"`
+	Newer      string `json:"newer"`      // a later version that can be downloaded
+	ClockWrong bool   `json:"clockWrong"` // nothing is kept until it is right
 }
 
 type agent struct {
@@ -140,7 +142,7 @@ func (a *agent) heard(frame []byte) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.set.Paused {
+	if a.set.Paused || a.state.ClockWrong {
 		return
 	}
 	a.roll(now)
@@ -167,7 +169,7 @@ func (a *agent) snapshot() State {
 func (a *agent) send(ctx context.Context) bool {
 	a.mu.Lock()
 	key, paused, last := a.set.Key, a.set.Paused, time.Unix(a.state.LastSent, 0)
-	checked := a.state.Key == "ok"
+	checked := a.state.Key == "ok" && !a.state.ClockWrong
 	a.mu.Unlock()
 	if key == "" || paused || (checked && a.queue.size() == 0 && time.Since(last) < a.quietSend) {
 		return false
@@ -178,8 +180,14 @@ func (a *agent) send(ctx context.Context) bool {
 	defer a.mu.Unlock()
 	a.state.Online = err == nil
 	if err != nil {
+		if expired(err) {
+			a.setClock(true)
+		}
 		log.Print("not sent, will try again: ", err)
 		return false
+	}
+	if wrong, known := clockWrong(r.Date, time.Now()); known {
+		a.setClock(wrong)
 	}
 	if a.set.Key != key { // changed while sending
 		return false

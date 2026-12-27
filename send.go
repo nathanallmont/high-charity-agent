@@ -15,6 +15,7 @@ type reply struct {
 	Name  string `json:"name"`
 	Today int    `json:"today"`
 	Error string `json:"error"`
+	Date  string `json:"-"` // High Charity's own time when it answered
 }
 
 type sender struct {
@@ -64,6 +65,6 @@ func (s *sender) post(ctx context.Context, key string, b Batch) (reply, error) {
 	if res.StatusCode != http.StatusOK {
 		return reply{}, fmt.Errorf("High Charity answered %d", res.StatusCode)
 	}
-	var r reply
+	r := reply{Date: res.Header.Get("Date")}
 	return r, json.Unmarshal(data, &r)
 }
