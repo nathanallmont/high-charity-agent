@@ -19,6 +19,12 @@ type Address struct {
 	Key string `json:"key"`
 }
 
+// site is what the website tells every agent.
+type site struct {
+	Address
+	Releases string `json:"releases"` // the download page
+}
+
 const lookupURL = "https://high-charity.online/agent.json"
 
 // builtIn is used only until the first look-up works.
@@ -32,26 +38,26 @@ func (a Address) valid() bool {
 	return err == nil && u.Scheme == "https" && u.Hostname() != "" && a.URL == "https://"+u.Host && publicKeyShape.MatchString(a.Key)
 }
 
-func (s *sender) lookup(ctx context.Context) (Address, error) {
+func (s *sender) lookup(ctx context.Context) (site, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.lookupURL, nil)
 	if err != nil {
-		return Address{}, err
+		return site{}, err
 	}
 	req.Header.Set("User-Agent", "high-charity-agent/"+version)
 	res, err := s.client.Do(req)
 	if err != nil {
-		return Address{}, err
+		return site{}, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return Address{}, fmt.Errorf("the website answered %d", res.StatusCode)
+		return site{}, fmt.Errorf("the website answered %d", res.StatusCode)
 	}
-	var to Address
+	var to site
 	if err := json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&to); err != nil {
-		return Address{}, err
+		return site{}, err
 	}
 	if !to.valid() {
-		return Address{}, errors.New("the website gave an address that can't be used")
+		return site{}, errors.New("the website gave an address that can't be used")
 	}
 	return to, nil
 }
@@ -68,7 +74,11 @@ func (a *agent) findAddress(ctx context.Context) {
 	if a.sender.lookupURL == "" || !due {
 		return
 	}
-	to, err := a.sender.lookup(ctx)
+	got, err := a.sender.lookup(ctx)
+	if err == nil {
+		a.checkVersion(ctx, got.Releases)
+	}
+	to := got.Address
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.asked, a.found = time.Now(), err == nil
