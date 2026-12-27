@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Packet Collection Agent</title>
+<link rel="icon" href="/logo.svg" />
+<style>
+  body { margin: 0; padding: 24px; background: #0b141a; color: #eaf2f3; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 440px; margin: auto; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  header b { display: block; letter-spacing: 0.06em; }
+  header b i { color: #e08a5c; font-style: normal; }
+  header span, p { color: #9db4b8; font-size: 14px; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 14px; margin: 0; padding: 20px; border: 1px solid #2e9488; border-radius: 14px; background: #16242e; }
+  dt { color: #9db4b8; }
+  dd { margin: 0; text-align: right; font-weight: 600; }
+  .good { color: #6fcfc1; }
+  .bad { color: #e08a5c; }
+  form, .buttons { display: flex; gap: 10px; margin-top: 16px; }
+  input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #2b4450; border-radius: 10px; background: #0b141a; color: inherit; font: inherit; }
+  button { flex: 1; padding: 10px 16px; border: 1px solid #2b4450; border-radius: 10px; background: #16242e; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  form button { flex: none; border: 0; background: #e08a5c; color: #0b141a; }
+  [hidden] { display: none; }
+</style>
+<main>
+  <header>
+    <img src="/logo.svg" width="40" height="40" alt="" />
+    <div><b><i>HIGH</i> CHARITY</b><span>Packet Collection Agent</span></div>
+  </header>
+  <dl>
+    <dt>Radio</dt><dd id="radio">…</dd>
+    <dt>Key</dt><dd id="key">…</dd>
+    <dt>Heard today</dt><dd id="today">…</dd>
+    <dt>Last sent</dt><dd id="sent">…</dd>
+    <dt>Waiting to send</dt><dd id="waiting">…</dd>
+  </dl>
+  <form id="form" hidden>
+    <input id="paste" placeholder="Paste your key" autocomplete="off" spellcheck="false" aria-label="Your key" />
+    <button>Save</button>
+  </form>
+  <p id="note" role="status"></p>
+  <div class="buttons">
+    <button id="pause" type="button">Pause</button>
+    <button id="change" type="button">Change key</button>
+    <button id="quit" type="button">Quit</button>
+  </div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let paused = false, changing = false, stopped = false;
+  const put = (id, text, tone = "") => { $(id).textContent = text; $(id).className = tone; };
+  const ago = (s) => {
+    if (!s) return "Not yet";
+    const m = Math.floor((Date.now() / 1000 - s) / 60);
+    return m < 1 ? "Just now" : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`;
+  };
+  async function show() {
+    if (stopped) return;
+    let s;
+    try { s = await (await fetch("/state")).json(); } catch { put("radio", "Agent not running", "bad"); return; }
+    paused = s.paused;
+    put("radio", paused ? "Paused" : s.radio ? "Connected" : "Looking for it…", !paused && s.radio ? "good" : "bad");
+    const keys = { none: ["Not set", "bad"], unchecked: ["Checking…", ""], ok: [s.name || "Accepted", "good"], refused: ["Not accepted", "bad"] };
+    put("key", ...keys[s.key]);
+    put("today", `${s.today} packets`);
+    put("sent", s.online ? ago(s.lastSent) : "No connection, will retry", s.online ? "" : "bad");
+    put("waiting", String(s.waiting));
+    $("form").hidden = !(changing || s.key === "none" || s.key === "refused");
+    $("pause").textContent = paused ? "Resume" : "Pause";
+  }
+  const press = async (path, body) => {
+    const r = await fetch(path, { method: "POST", body });
+    $("note").textContent = r.ok ? "" : await r.text();
+    return r.ok;
+  };
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    if (await press("/key", $("paste").value)) { $("paste").value = ""; changing = false; }
+    void show();
+  };
+  $("change").onclick = () => { changing = !changing; void show(); };
+  $("pause").onclick = async () => { await press(paused ? "/resume" : "/pause"); void show(); };
+  $("quit").onclick = async () => {
+    await press("/quit"); stopped = true;
+    put("radio", "Stopped", "bad"); $("note").textContent = "The agent has stopped. You can close this window.";
+  };
+  void show(); setInterval(show, 3000);
+</script>
+</html>
