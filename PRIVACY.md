@@ -1,6 +1,6 @@
 # Privacy: High Charity Packet Collection Agent
 
-The agent sends what your MeshCore radio hears to [High Charity](https://high-charity.online), a public map of the mesh. It sends nothing until you paste in a key and choose **Save**.
+The agent sends what your MeshCore radio hears to [High Charity](https://high-charity.online), a public map of the mesh. It sends nothing your radio hears until you paste in a key and choose **Save**.
 
 ## What is sent
 
@@ -10,6 +10,8 @@ The agent sends what your MeshCore radio hears to [High Charity](https://high-ch
 | When each packet was heard, how strongly, its type and the repeaters it passed | To draw the connections between repeaters |
 | From adverts, which nodes broadcast about themselves for anyone to hear: name, type, public key and position | To show repeaters on the map |
 | The agent's version | To help with problems |
+
+Once a day it also asks high-charity.online where to send. Versions not from the Microsoft Store then ask GitHub whether a newer one is out.
 
 ## What is never sent
 
