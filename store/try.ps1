@@ -7,8 +7,8 @@ $cert = New-SelfSignedCertificate -Type Custom -Subject $Publisher -KeyUsage Dig
   -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
 $signed = Join-Path $env:RUNNER_TEMP 'signed.msix'
 Copy-Item $Package $signed
-Export-Certificate $cert -FilePath "$signed.cer" | Out-Null
-Import-Certificate "$signed.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Export-Certificate -Cert $cert -FilePath "$signed.cer" | Out-Null
+Import-Certificate -FilePath "$signed.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Select-Object -Last 1
 & $signtool sign /fd SHA256 /sha1 $cert.Thumbprint $signed
 if ($LASTEXITCODE) { throw 'signing failed' }
