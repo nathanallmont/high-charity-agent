@@ -260,3 +260,35 @@ func TestWindowIsForThisComputerOnly(t *testing.T) {
 		t.Fatalf("state: %s", w.Body)
 	}
 }
+
+func TestTowerFlashesOnceForEachPacketAndBundle(t *testing.T) {
+	s := newServer(t, accepted, "down", accepted)
+	a := testAgent(t, t.TempDir(), s.URL)
+	a.setKey(testKey)
+	if st := a.snapshot(); st.Heard != 0 || st.Last != nil || st.Sends != 0 {
+		t.Fatalf("before anything: %+v", st)
+	}
+	a.heard(heardFrame(0x15, 1, 0xa1, 9))
+	a.heard([]byte{replyHello, 1}) // not a packet
+	a.heard(heardFrame(0x15, 2, 0xa1, 0xb2, 9))
+	a.send(context.Background())
+	if st := a.snapshot(); st.Heard != 2 || st.Last == nil || st.Last.Hops != 2 || st.Sends != 1 || st.Sent != 2 {
+		t.Fatalf("after two packets and a bundle: %+v", st)
+	}
+	a.heard(heardFrame(0x15, 1, 0xa1, 9))
+	a.send(context.Background())
+	if st := a.snapshot(); st.Heard != 3 || st.Sends != 1 {
+		t.Fatalf("a bundle that failed is not sent: %+v", st)
+	}
+	a.pause(true)
+	a.heard(heardFrame(0x15, 1, 0xa1, 9))
+	if st := a.snapshot(); st.Heard != 3 {
+		t.Fatalf("paused: %+v", st)
+	}
+}
+
+func TestWindowHasTheTitleTheAgentLooksFor(t *testing.T) {
+	if !strings.Contains(string(page), "<title>"+windowTitle+"</title>") {
+		t.Fatal("the window's title and windowTitle differ")
+	}
+}

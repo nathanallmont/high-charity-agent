@@ -15,6 +15,7 @@ import (
 )
 
 var version = "dev" // set when built
+var store = ""      // set when built for the Microsoft Store, which does the updating
 
 func main() {
 	home, _ := os.UserConfigDir()
@@ -75,9 +76,11 @@ func run(dir, port, key, url string, noWindow bool) error {
 		wg.Add(1)
 		go func() { defer wg.Done(); job() }()
 	}
+	open := func() { openWindow("http://" + l.Addr().String()) }
 	if !noWindow {
-		openWindow("http://" + l.Addr().String())
+		open()
 	}
+	tray(ctx, a, open, stop)
 	wg.Wait()
 	return nil
 }

@@ -25,7 +25,10 @@ var logo []byte
 //go:embed fonts/*.woff2
 var fonts embed.FS
 
-const windowPort = 8462
+const (
+	windowPort  = 8462
+	windowTitle = "High Charity Packet Collection Agent" // also in window.html
+)
 
 // handler serves the window to this computer only; another website cannot read it or press its buttons.
 func handler(a *agent, addr string, quit func()) http.Handler {
@@ -96,6 +99,9 @@ func serve(ctx context.Context, l net.Listener, h http.Handler) {
 
 // openWindow shows the page as a small window where Edge is present, otherwise in the browser.
 func openWindow(url string) {
+	if focusWindow() {
+		return
+	}
 	if runtime.GOOS == "windows" {
 		for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
 			edge := filepath.Join(base, "Microsoft", "Edge", "Application", "msedge.exe")

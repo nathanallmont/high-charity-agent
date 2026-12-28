@@ -16,7 +16,7 @@ You need a key first: see [Join us](https://high-charity.online/join).
 2. Open it. Windows may say it doesn't recognise the program, because it isn't signed: choose **More info**, then **Run anyway**.
 3. Plug in your radio, paste in your key and choose **Save**.
 
-Closing the window leaves the agent running; open the program again to see it, or choose **Quit** to stop it. To start it with Windows, press Windows+R, type `shell:startup`, and put a shortcut to the program in that folder.
+**Minimise** puts the window away and leaves the agent running, as the icon by the clock: click it to see the window again, or right-click it to pause or quit. To start it with Windows, press Windows+R, type `shell:startup`, and put a shortcut to the program in that folder.
 
 ## Raspberry Pi and Linux
 
@@ -65,9 +65,11 @@ The window says when an update is available; on a Pi or server, the log does. Qu
 | When a packet was heard, how strongly, its type and the repeaters it passed | Message contents |
 | From adverts, which nodes broadcast themselves: name, type, key and position | Your radio's private key, contacts or location |
 
-The agent never transmits on your radio. It sends every 5 minutes over an encrypted connection, and keeps up to 20,000 packets while your internet is down. Once a day it asks high-charity.online where to send, so High Charity can move without you doing anything.
+The tower in the window flashes amber (RX) when your radio hears a packet and teal (TX) when packets go to High Charity over the internet. The agent never transmits on your radio. It sends every 5 minutes over an encrypted connection, and keeps up to 20,000 packets while your internet is down. Once a day it asks high-charity.online where to send, so High Charity can move without you doing anything.
 
 If your radio broadcasts its own position in adverts, other people's radios can already hear it; that is a setting on your radio.
+
+See also the [privacy page](PRIVACY.md).
 
 ## Options
 

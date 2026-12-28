@@ -2,103 +2,294 @@
 <html lang="en">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width" />
-<title>Packet Collection Agent</title>
+<title>High Charity Packet Collection Agent</title>
 <link rel="icon" href="/logo.svg" />
 <style>
   @font-face { font-family: "Bebas Neue"; src: url(/fonts/bebas-neue.woff2) format("woff2"); }
   @font-face { font-family: Manrope; font-weight: 200 800; src: url(/fonts/manrope.woff2) format("woff2"); }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 26px 22px; background: #0b141a; color: #eaf2f3; font: 15px/1.5 Manrope, system-ui, sans-serif; }
-  main { max-width: 440px; margin: auto; }
-  h1, header b { margin: 0; font-family: "Bebas Neue", sans-serif; font-weight: 400; line-height: 1; }
-  header { display: flex; align-items: center; gap: 12px; }
-  header b { font-size: 24px; letter-spacing: 0.1em; }
-  em { color: #e08a5c; font-style: normal; }
-  h1 { margin: 22px 0 14px; font-size: 38px; letter-spacing: 0.03em; }
-  p { min-height: 1.5em; margin: 12px 0 0; color: #a9bcc3; font-size: 14px; }
-  dl { margin: 0; padding: 4px 18px; border: 1px solid #2c4250; border-radius: 16px; background: #16242e; }
-  dl div { display: grid; grid-template-columns: 38px 1fr auto; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid #2c4250; }
-  dl div:first-child { border-top: 0; }
-  svg { width: 38px; height: 38px; padding: 9px; border: 1px solid #2e9488; border-radius: 50%; background: #1a5f58; fill: none; stroke: #d8fff8; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  dt { color: #a9bcc3; }
-  dd { margin: 0; text-align: right; font-weight: 600; }
+  body { margin: 0; background: #0b141a; color: #eaf2f3; font: 15px/1.5 Manrope, system-ui, sans-serif; }
+  main { position: relative; max-width: 520px; margin: auto; }
+  h1, .what, dd, .lamp { margin: 0; font-family: "Bebas Neue", sans-serif; font-weight: 400; line-height: 1; }
+  h1 { position: absolute; left: 20px; top: 18px; font-size: 30px; letter-spacing: 0.04em; }
+  h1 em { color: #e08a5c; font-style: normal; }
+  h1 span { display: block; margin-top: 4px; color: #c3d0d2; font-size: 19px; letter-spacing: 0.07em; }
+  .scene { display: block; width: 100%; }
+  .body { padding: 8px 20px 18px; }
+  .now { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 62px; }
+  .now div:first-child { min-width: 0; }
+  .what { font-size: 28px; letter-spacing: 0.04em; }
+  .now p { margin: 2px 0 0; overflow: hidden; color: #a9bcc3; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+  .lamps { display: flex; gap: 8px; }
+  .lamp { display: grid; justify-items: center; width: 56px; padding: 10px 0 7px; border: 1px solid #2c4250; border-radius: 10px; background: #101b22; color: #a9bcc3; font-size: 15px; letter-spacing: 0.1em; }
+  .lamp i { width: 12px; height: 12px; margin-bottom: 7px; border-radius: 50%; background: #26343c; transition: 0.45s; }
+  .lamp.on i { transition: 0s; }
+  #rx.on i { background: #ffb27d; box-shadow: 0 0 14px 4px #e08a5c; }
+  #tx.on i { background: #c9fff6; box-shadow: 0 0 14px 4px #4fb5a8; }
+  dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 0 0; border: 1px solid #2c4250; border-radius: 14px; background: #16242e; }
+  dl div { display: flex; flex-direction: column-reverse; padding: 11px 6px 9px; text-align: center; }
+  dl div + div { border-left: 1px solid #2c4250; }
+  dt { color: #a9bcc3; font-size: 13px; }
+  dd { font-size: 26px; line-height: 1.15; }
+  .links { display: flex; justify-content: space-between; gap: 14px; margin-top: 12px; color: #a9bcc3; font-size: 14px; }
+  .links b { overflow-wrap: anywhere; }
   .good { color: #6fcfc1; }
   .bad { color: #e08a5c; }
-  form, .buttons { display: flex; gap: 10px; margin-top: 14px; }
-  input { flex: 1; min-width: 0; padding: 10px 16px; border: 1px solid #2c4250; border-radius: 99px; background: #0b141a; color: inherit; font: inherit; }
-  button { flex: 1; padding: 10px 14px; border: 1px solid #2c4250; border-radius: 99px; background: #16242e; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
-  form button { flex: none; border: 0; background: #e08a5c; color: #0b141a; }
+  form, .buttons { display: flex; gap: 8px; margin-top: 14px; }
+  input { flex: 1; min-width: 0; padding: 9px 16px; border: 1px solid #2c4250; border-radius: 99px; background: #0b141a; color: inherit; font: inherit; }
+  button { flex: 1; padding: 9px 4px; border: 1px solid #2c4250; border-radius: 99px; background: #16242e; color: inherit; font: 600 13.5px Manrope, system-ui, sans-serif; cursor: pointer; }
+  button:hover { border-color: #6fcfc1; }
+  form button { flex: none; padding: 9px 18px; border: 0; background: #e08a5c; color: #0b141a; }
   :focus-visible { outline: 2px solid #6fcfc1; outline-offset: 2px; }
-  .notice { margin: 0 0 12px; padding: 10px 18px; border: 1px solid #e08a5c; border-radius: 16px; background: #16242e; color: #eaf2f3; }
+  .small { margin: 14px 0 0; color: #a9bcc3; font-size: 12.5px; text-align: center; }
+  .notice { margin: 0 0 12px; padding: 10px 18px; border: 1px solid #e08a5c; border-radius: 14px; background: #16242e; font-size: 14px; }
   .notice a { color: #6fcfc1; font-weight: 600; }
-  [hidden] { display: none; }
+  #note:not(:empty) { margin: 10px 0 0; color: #ffc7a0; font-size: 14px; }
+  [hidden] { display: none !important; }
+
+  /* The tower: amber as a packet arrives, teal as they go to High Charity. */
+  .ring { fill: none; stroke: #ff9f6b; stroke-width: 2; opacity: 0; transform-origin: 270px 58px; }
+  .in .ring { animation: in 1s ease-in both; }
+  .in .r2 { animation-delay: 0.16s; }
+  @keyframes in { 0% { opacity: 0; transform: scale(1.7); } 40% { opacity: 0.9; } 100% { opacity: 0; transform: scale(0.12); } }
+  #glow { opacity: 0.12; transition: opacity 0.9s; }
+  #mast { stroke: #9fb3ba; transition: stroke 0.9s; }
+  #tip { fill: #e08a5c; }
+  .hit #glow { opacity: 1; transition: 0s; }
+  .hit #mast { stroke: #ffc7a0; transition: 0s; }
+  .hit #tip { fill: #fff3e6; }
+  .out #mast { stroke: #8fe0d4; transition: 0s; }
+  .pk, .dot { opacity: 0; }
+  .in .pk { animation: go 1s ease-in both; }
+  .dot { offset-path: path("M270 80V256Q270 268 284 268H396Q412 268 412 252V226"); }
+  .out .dot { animation: go 1.5s cubic-bezier(0.4, 0, 0.5, 1) both; }
+  .out .d2 { animation-delay: 0.13s; }
+  .out .d3 { animation-delay: 0.26s; }
+  .out .d4 { animation-delay: 0.39s; }
+  @keyframes go { 0% { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 93% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+  #hcg { opacity: 0; transition: opacity 1s; }
+  .got #hcg { opacity: 1; transition: 0s; }
+  .off #tip { fill: #4a5a62; }
+  .off #glow { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .ring, .pk, .dot { display: none; } }
 </style>
 <main>
-  <header>
-    <img src="/logo.svg" width="44" height="44" alt="" />
-    <b><em>High</em> Charity</b>
-  </header>
-  <h1>Packet Collection <em>Agent</em></h1>
-  <p class="notice" id="update" role="status" hidden>Update available: <span id="newer"></span>. <a href="https://high-charity.online/join" target="_blank" rel="noreferrer">Download it</a>, choose Quit here, then open the new one.</p>
-  <p class="notice" id="clock" role="status" hidden>This computer's clock is wrong, so nothing is being sent. Set the date and time to automatic; the agent carries on within 5 minutes.</p>
-  <dl>
-    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v10M9 15a5 5 0 1 1 6 0M6.5 18a9 9 0 1 1 11 0" /></svg><dt>Radio</dt><dd id="radio">…</dd></div>
-    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14a5 5 0 1 0-4.6-3L4 17.4V20h3v-2h2v-2h2z" /></svg><dt>Key</dt><dd id="key">…</dd></div>
-    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18v-3M10 18v-6M14 18V9M18 18V6" /></svg><dt>Heard today</dt><dd id="today">…</dd></div>
-    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0" /></svg><dt>Last sent</dt><dd id="sent">…</dd></div>
-    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" /></svg><dt>Waiting to send</dt><dd id="waiting">…</dd></div>
-  </dl>
-  <form id="form" hidden>
-    <input id="paste" placeholder="Paste your key" autocomplete="off" spellcheck="false" aria-label="Your key" />
-    <button>Save</button>
-  </form>
-  <p id="note" role="status"></p>
-  <div class="buttons">
-    <button id="pause" type="button">Pause</button>
-    <button id="change" type="button">Change key</button>
-    <button id="quit" type="button">Quit</button>
+  <h1><em>High</em> Charity <span>Packet Collection Agent</span></h1>
+  <svg class="scene" id="scene" aria-hidden="true" viewBox="0 0 460 300">
+      <defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1020"/>
+      <stop offset=".7" stop-color="#17343f"/>
+      <stop offset="1" stop-color="#2c4448"/>
+      </linearGradient>
+  <radialGradient id="am">
+      <stop offset="0" stop-color="#ffb27d" stop-opacity=".9"/>
+      <stop offset=".3" stop-color="#e08a5c" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#e08a5c" stop-opacity="0"/>
+      </radialGradient>
+  <radialGradient id="te">
+      <stop offset="0" stop-color="#4fb5a8" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#4fb5a8" stop-opacity="0"/>
+      </radialGradient>
+  <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b141a" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0b141a"/>
+      </linearGradient>
+      </defs>
+  <rect width="460" height="300" fill="url(#sky)"/>
+  <g fill="#eaf2f3">
+      <circle cx="262" cy="30" r="1.3" opacity="0.9"/>
+      <circle cx="300" cy="72" r="1" opacity="0.6"/>
+      <circle cx="338" cy="24" r="1.6" opacity="0.9"/>
+      <circle cx="420" cy="46" r="1.2" opacity="0.8"/>
+      <circle cx="388" cy="92" r="1" opacity="0.6"/>
+      <circle cx="150" cy="96" r="1.1" opacity="0.7"/>
+      <circle cx="60" cy="104" r="1.3" opacity="0.8"/>
+      <circle cx="104" cy="130" r="0.9" opacity="0.5"/>
+      <circle cx="24" cy="140" r="1" opacity="0.6"/>
+      <circle cx="436" cy="120" r="1.1" opacity="0.7"/>
+      <circle cx="276" cy="120" r="0.9" opacity="0.5"/>
+      </g>
+  <path d="M0 206Q60 160 128 192T262 186T460 168V300H0Z" fill="#1c3b44"/>
+  <g fill="none" stroke="#8fa7ae" stroke-width="1.6">
+      <path d="M52 184L58 152L64 184M54.5 170H61.5"/>
+      <path d="M348 170L353 142L358 170M350 158H356"/>
+      </g>
+      <circle cx="58" cy="150" r="2.6" fill="#8fe0d4"/>
+      <circle cx="353" cy="140" r="2.6" fill="#8fe0d4"/>
+  <path d="M0 238Q100 206 208 238T460 214V300H0Z" fill="#12282f"/>
+  <circle id="glow" cx="270" cy="58" r="92" fill="url(#am)"/>
+  <g id="mast" transform="translate(62 0)" fill="none" stroke-linecap="round">
+      <path d="M203.0 78.0L201.9 93.9L199.9 113.3L197.1 134.3L193.8 156.4L190.0 179.3L185.7 203.0L181.1 227.2L176.0 252.0M213.0 78.0L214.1 93.9L216.1 113.3L218.9 134.3L222.2 156.4L226.0 179.3L230.3 203.0L234.9 227.2L240.0 252.0" stroke-width="2.6"/>
+      <path d="M203.0 78.0L214.1 93.9M213.0 78.0L201.9 93.9M203.0 78.0H213.0M201.9 93.9L216.1 113.3M214.1 93.9L199.9 113.3M201.9 93.9H214.1M199.9 113.3L218.9 134.3M216.1 113.3L197.1 134.3M199.9 113.3H216.1M197.1 134.3L222.2 156.4M218.9 134.3L193.8 156.4M197.1 134.3H218.9M193.8 156.4L226.0 179.3M222.2 156.4L190.0 179.3M193.8 156.4H222.2M190.0 179.3L230.3 203.0M226.0 179.3L185.7 203.0M190.0 179.3H226.0M185.7 203.0L234.9 227.2M230.3 203.0L181.1 227.2M185.7 203.0H230.3M181.1 227.2L240.0 252.0M234.9 227.2L176.0 252.0M181.1 227.2H234.9" stroke-width="1.1" opacity=".8"/>
+      <path d="M208 78V60" stroke-width="3"/>
+      </g>
+  <path d="M0 262Q120 240 208 252T460 246V300H0Z" fill="#0d1c22"/>
+  <path d="M270 252Q270 268 284 268H396Q412 268 412 252V226" fill="none" stroke="#2f5a5c" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+  <circle id="hcg" cx="412" cy="204" r="52" fill="url(#te)"/>
+      <image id="hc" href="/logo.svg" x="390" y="182" width="44" height="44" />
+      <circle class="ring r" cx="270" cy="58" r="48"/>
+      <circle class="ring r r2" cx="270" cy="58" r="48"/>
+  <g class="pk" id="pk">
+      <circle r="8" fill="#e08a5c" opacity=".35"/>
+      <circle r="3.5" fill="#fff0e2"/>
+      </g>
+  <circle id="tip" cx="270" cy="58" r="5"/>
+  <circle class="dot d1" r="3.7" fill="#c9fff6"/>
+      <circle class="dot d2" r="3.2" fill="#c9fff6"/>
+      <circle class="dot d3" r="2.7" fill="#c9fff6"/>
+      <circle class="dot d4" r="2.2" fill="#c9fff6"/>
+  <rect y="262" width="460" height="38" fill="url(#fade)"/>
+      </svg>
+  <div class="body">
+    <p class="notice" id="update" role="status" hidden>Update available: <span id="newer"></span>. <a href="https://high-charity.online/join" target="_blank" rel="noreferrer">Download it</a>, choose Quit here, then open the new one.</p>
+    <p class="notice" id="clock" role="status" hidden>This computer's clock is wrong, so nothing is being sent. Set the date and time to automatic; the agent carries on within 5 minutes.</p>
+    <div class="now">
+      <div><div class="what" id="what">Starting</div><p id="more"></p></div>
+      <div class="lamps" aria-hidden="true"><div class="lamp" id="rx"><i></i>RX</div><div class="lamp" id="tx"><i></i>TX</div></div>
+    </div>
+    <dl>
+      <div><dt>heard today</dt><dd id="today">–</dd></div>
+      <div><dt>waiting to send</dt><dd id="waiting">–</dd></div>
+      <div><dt>since last sent</dt><dd id="sent">–</dd></div>
+    </dl>
+    <div class="links"><span>Radio <b id="radio">…</b></span><span>Key <b id="key">…</b></span></div>
+    <form id="form" hidden>
+      <input id="paste" placeholder="Paste your key" autocomplete="off" spellcheck="false" aria-label="Your key" />
+      <button>Save</button>
+    </form>
+    <div class="buttons">
+      <button id="pause" type="button">Pause</button>
+      <button id="change" type="button">Change key</button>
+      <button id="minimise" type="button" hidden>Minimise</button>
+      <button id="quit" type="button">Quit</button>
+    </div>
+    <p id="note" role="status"></p>
+    <p class="small">Sends which packets your radio hears to the public High Charity map. Never your messages, and it never uses your radio to transmit.</p>
   </div>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
-  let paused = false, changing = false, stopped = false;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const scene = $("scene").classList;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const types = { 0: "Request", 1: "Response", 2: "Direct message", 3: "Ack", 4: "Advert", 5: "Channel message", 6: "Channel data", 7: "Anonymous request", 8: "Path", 9: "Trace", 15: "Custom" };
+  const from = ['path("M58 150Q150 20 270 58")', 'path("M353 140Q340 40 270 58")'];
+  let state = null, changing = false, playing = Promise.resolve(), left = 0, turn = 0, flash = "";
+
   const put = (id, text, tone = "") => { $(id).textContent = text; $(id).className = tone; };
-  const ago = (s) => {
-    if (!s) return "Not yet";
-    const m = Math.floor((Date.now() / 1000 - s) / 60);
-    return m < 1 ? "Just now" : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`;
+  const count = (n) => `${n} ${n === 1 ? "packet" : "packets"}`;
+  const ago = (at, now) => {
+    const s = Math.max(0, Date.now() / 1000 - at), m = Math.floor(s / 60);
+    return s < 60 ? now : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h`;
   };
+  const about = (p) => {
+    const parts = [p.name, p.hops ? `${p.hops} ${p.hops === 1 ? "hop" : "hops"}` : "heard direct"];
+    if (p.snr !== undefined) parts.push(p.snr >= 5 ? "strong signal" : p.snr >= 0 ? "good signal" : "weak signal");
+    const t = ago(p.at, "");
+    return parts.concat(t && `${t} ago`).filter(Boolean).join(", ");
+  };
+
+  // The one line that matters most now.
+  function headline(s) {
+    if (!s) return ["Agent not running", "Open it again to carry on"];
+    if (s.key === "none") return ["Welcome", "Paste your key below to begin"];
+    if (s.key === "refused") return ["Key not accepted", "Check it, then paste it in again"];
+    if (s.paused) return ["Paused", "Nothing is kept or sent"];
+    if (s.clockWrong) return ["Waiting", "This computer's clock needs setting"];
+    if (!s.radio) return ["Looking for your radio", "Plug it in by USB"];
+    if (!s.online) return ["No connection", "Packets are kept and sent later"];
+    if (flash) return ["Sent", flash];
+    if (s.last) return [types[s.last.type] ?? `Type ${s.last.type}`, about(s.last)];
+    return ["Listening", "Waiting for the next packet"];
+  }
+  function tell() {
+    [$("what").textContent, $("more").textContent] = headline(state);
+    scene.toggle("off", !state || !state.radio || state.paused);
+  }
+
+  async function heard() {
+    if (!still) {
+      $("pk").style.offsetPath = from[turn++ % 2];
+      scene.add("in");
+      await wait(960);
+    }
+    flash = "";
+    tell();
+    scene.add("hit");
+    $("rx").classList.add("on");
+    await wait(140);
+    scene.remove("hit");
+    $("rx").classList.remove("on");
+    await wait(300);
+    scene.remove("in");
+  }
+  async function sent(n) {
+    flash = n ? `${count(n)} to High Charity` : "A hello to High Charity";
+    tell();
+    scene.add("out");
+    $("tx").classList.add("on");
+    await wait(350);
+    $("tx").classList.remove("on");
+    await wait(still ? 300 : 1150);
+    scene.add("got");
+    await wait(300);
+    scene.remove("got");
+    await wait(600);
+    scene.remove("out");
+    await wait(1200);
+    flash = "";
+  }
+  // One at a time; when they come faster than they can be shown, some are left out.
+  function play(show) {
+    if (document.hidden || left > 2) return;
+    left++;
+    playing = playing.then(show).finally(() => { left--; tell(); });
+  }
+
   async function show() {
-    if (stopped) return;
-    let s;
-    try { s = await (await fetch("/state")).json(); } catch { put("radio", "Agent not running", "bad"); return; }
-    paused = s.paused;
-    put("radio", paused ? "Paused" : s.radio ? "Connected" : "Looking for it…", !paused && s.radio ? "good" : "bad");
+    let s = null;
+    try { s = await (await fetch("/state")).json(); } catch {}
+    const was = state;
+    state = s;
+    if (!s) { put("radio", "Agent not running", "bad"); return tell(); }
+    if (was && s.heard > was.heard) play(heard);
+    if (was && s.sends > was.sends) play(() => sent(s.sent));
+    if (!left) tell();
+    put("radio", s.paused ? "Paused" : s.radio ? "Connected" : "Looking for it…", !s.paused && s.radio ? "good" : "bad");
     const keys = { none: ["Not set", "bad"], unchecked: ["Checking…", ""], ok: [s.name || "Accepted", "good"], refused: ["Not accepted", "bad"] };
     put("key", ...keys[s.key]);
-    put("today", `${s.today} packets`);
-    put("sent", s.online ? ago(s.lastSent) : "No connection, will retry", s.online ? "" : "bad");
+    put("today", String(s.today));
     put("waiting", String(s.waiting));
-    $("newer").textContent = s.newer; $("update").hidden = !s.newer; $("clock").hidden = !s.clockWrong;
+    put("sent", s.lastSent ? ago(s.lastSent, "Now") : "–");
+    $("newer").textContent = s.newer;
+    $("update").hidden = !s.newer;
+    $("clock").hidden = !s.clockWrong;
     $("form").hidden = !(changing || s.key === "none" || s.key === "refused");
-    $("pause").textContent = paused ? "Resume" : "Pause";
+    $("pause").textContent = s.paused ? "Resume" : "Pause";
+    $("minimise").hidden = !s.tray;
   }
   const press = async (path, body) => {
-    const r = await fetch(path, { method: "POST", body });
-    $("note").textContent = r.ok ? "" : await r.text();
-    return r.ok;
+    try {
+      const r = await fetch(path, { method: "POST", body });
+      $("note").textContent = r.ok ? "" : await r.text();
+      return r.ok;
+    } catch {
+      return false;
+    }
   };
+  // A browser may refuse to close a window for us; then it says what to do instead.
+  const away = (otherwise) => { window.close(); setTimeout(() => ($("note").textContent = otherwise), 400); };
   $("form").onsubmit = async (e) => {
     e.preventDefault();
     if (await press("/key", $("paste").value)) { $("paste").value = ""; changing = false; }
     void show();
   };
   $("change").onclick = () => { changing = !changing; void show(); };
-  $("pause").onclick = async () => { await press(paused ? "/resume" : "/pause"); void show(); };
-  $("quit").onclick = async () => {
-    await press("/quit"); stopped = true;
-    put("radio", "Stopped", "bad"); $("note").textContent = "The agent has stopped. You can close this window.";
-  };
-  void show(); setInterval(show, 3000);
+  $("pause").onclick = async () => { await press(state?.paused ? "/resume" : "/pause"); void show(); };
+  $("minimise").onclick = () => away("Close this window: the agent keeps running, as the icon by the clock.");
+  $("quit").onclick = async () => { if (await press("/quit")) away("The agent has stopped. You can close this window."); };
+  void show();
+  setInterval(show, 1000);
 </script>
 </html>
