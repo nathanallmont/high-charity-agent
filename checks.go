@@ -62,6 +62,9 @@ func (s *sender) newest(ctx context.Context, page string) (string, error) {
 }
 
 func (a *agent) checkVersion(ctx context.Context, page string) {
+	if store != "" {
+		return
+	}
 	v, err := a.sender.newest(ctx, page)
 	if err != nil {
 		log.Print("could not check for a newer version: ", err)

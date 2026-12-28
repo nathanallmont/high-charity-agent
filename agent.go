@@ -34,6 +34,13 @@ type State struct {
 	Paused     bool   `json:"paused"`
 	Newer      string `json:"newer"`      // a later version that can be downloaded
 	ClockWrong bool   `json:"clockWrong"` // nothing is kept until it is right
+	Tray       bool   `json:"tray"`       // an icon by the clock keeps it running with the window away
+
+	// Counted since the agent started, so the window can flash as each one changes.
+	Heard int     `json:"heard"`
+	Last  *Packet `json:"last,omitempty"`
+	Sends int     `json:"sends"`
+	Sent  int     `json:"sent"` // packets in the last bundle
 }
 
 type agent struct {
@@ -75,7 +82,7 @@ func newAgent(dir, url string) (*agent, error) {
 			a.set.Address = nil
 		}
 	}
-	a.state = State{Agent: "high-charity-agent", Version: version, Online: true, Key: "none"}
+	a.state = State{Agent: "high-charity-agent", Version: version, Online: true, Key: "none", Tray: hasTray}
 	if a.set.Key != "" {
 		a.state.Key = "unchecked"
 	}
@@ -147,6 +154,8 @@ func (a *agent) heard(frame []byte) {
 	}
 	a.roll(now)
 	a.state.Today++
+	a.state.Heard++
+	a.state.Last = &p
 	a.queue.add(p)
 }
 
@@ -196,6 +205,8 @@ func (a *agent) send(ctx context.Context) bool {
 	case r.OK:
 		a.queue.done()
 		a.state.Key, a.state.Name, a.state.LastSent = "ok", r.Name, time.Now().Unix()
+		a.state.Sends++
+		a.state.Sent = len(b.Packets)
 		a.roll(time.Now())
 		a.state.Today = max(a.state.Today, r.Today+a.queue.size())
 		return a.queue.size() >= batchSize
