@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 key="hc-$(printf '0%.0s' {1..40})"
 state() { curl -fs http://127.0.0.1:8462/state; }
 want() { grep -qF -- "$1" <<<"$2" || { echo "wanted: $1"; echo "got: $2"; sudo journalctl -u high-charity-agent --no-pager | tail -20; exit 1; }; }
-pipe() { sudo ${2:+HC_KEY="$2"} sh -s -- ${1:-} <install.sh; }
+pipe() { cat install.sh | sudo env HC_KEY="${KEY:-}" sh -s -- "$@"; }
 
 # Nothing from this test may reach High Charity.
 for host in high-charity.online "$(grep -oE '[a-z]+\.supabase\.co' address.go)"; do echo "127.0.0.1 $host" | sudo tee -a /etc/hosts; done
@@ -13,7 +13,7 @@ for host in high-charity.online "$(grep -oE '[a-z]+\.supabase\.co' address.go)";
 echo "== refuses without sudo, without a terminal and with a bad key"
 want "with sudo" "$(sh install.sh 2>&1 || true)"
 want "ask for your key" "$(sudo setsid sh install.sh </dev/null 2>&1 || true)"
-want "doesn't look like" "$(pipe "" nonsense 2>&1 || true)"
+want "doesn't look like" "$(KEY=nonsense pipe 2>&1 || true)"
 
 echo "== asks for the key and installs, no radio"
 out=$(printf 'wrong\n%s\n' "$key" | script -qec "cat install.sh | sudo sh" /dev/null)
@@ -54,7 +54,9 @@ want active "$(systemctl is-active high-charity-agent || true)"
 
 echo "== removes everything"
 pipe remove
-! id high-charity-agent 2>/dev/null
-! ls /usr/local/bin/high-charity-agent /etc/systemd/system/high-charity-agent.service /var/lib/high-charity-agent 2>/dev/null
+if id high-charity-agent 2>/dev/null; then exit 1; fi
+for left in /usr/local/bin/high-charity-agent /etc/systemd/system/high-charity-agent.service /var/lib/high-charity-agent; do
+  if sudo test -e "$left"; then echo "left behind: $left"; exit 1; fi
+done
 pipe remove
 echo "All passed"

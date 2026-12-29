@@ -18,45 +18,23 @@ You need a key first: see [Join us](https://high-charity.online/join).
 
 **Minimise** puts the window away and leaves the agent running, as the icon by the clock: click it to see the window again, or right-click it to pause or quit. To start it with Windows, press Windows+R, type `shell:startup`, and put a shortcut to the program in that folder.
 
-## Raspberry Pi and Linux
+## Raspberry Pi and Linux (in testing)
 
-Use `high-charity-agent-pi-64bit`, `high-charity-agent-pi-32bit` (older Pis) or `high-charity-agent-linux` (PCs) in the first line.
-
-```sh
-curl -fL -o high-charity-agent https://github.com/nathanallmont/high-charity-agent/releases/latest/download/high-charity-agent-pi-64bit
-chmod +x high-charity-agent
-./high-charity-agent --key YOUR-KEY
-sudo usermod -aG dialout "$USER"
-```
-
-Then have it start with the computer:
+Plug in your radio, then paste this into a terminal:
 
 ```sh
-sudo tee /etc/systemd/system/high-charity-agent.service >/dev/null <<EOF
-[Unit]
-Description=High Charity Packet Collection Agent
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=$USER
-SupplementaryGroups=dialout
-ExecStart="$PWD/high-charity-agent" --no-window
-Restart=always
-RestartSec=10
-NoNewPrivileges=true
-
-[Install]
-WantedBy=multi-user.target
-EOF
-sudo systemctl enable --now high-charity-agent
+curl -fsSL https://raw.githubusercontent.com/nathanallmont/high-charity-agent/main/install.sh | sudo sh
 ```
 
-`journalctl -u high-charity-agent` shows what it is doing. On a desktop, http://127.0.0.1:8462 shows its window.
+It picks the right version for your computer, checks the download, asks for your key and starts the agent with the computer. The agent runs as its own user, which can reach USB radios and its own folder (`/var/lib/high-charity-agent`). [Read what it does](install.sh) first if you like.
+
+`journalctl -u high-charity-agent` shows what the agent is doing. On a desktop, http://127.0.0.1:8462 shows its window.
+
+It has been tested on 64-bit Linux with a pretend USB radio, not yet on a real Raspberry Pi. Please say how you get on.
 
 ## Updating
 
-The window says when an update is available; on a Pi or server, the log does. Quit the agent, then replace it with the new download: your key is kept. Nothing is ever installed by itself.
+The window says when an update is available; on a Pi or server, the log does. On Windows, quit the agent, then replace it with the new download. On a Pi or Linux PC, run the same line again. Your key is kept. Nothing is ever installed by itself.
 
 ## What is sent
 
@@ -81,6 +59,10 @@ See also the [privacy page](PRIVACY.md).
 
 ## Stop taking part
 
-Quit the agent and delete it. Your key and anything unsent are in `high-charity-agent` inside `%AppData%` (Windows) or `~/.config` (Linux).
+On Windows, quit the agent and delete it; your key and anything unsent are in `high-charity-agent` inside `%AppData%`. On a Pi or Linux PC, this removes everything:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/nathanallmont/high-charity-agent/main/install.sh | sudo sh -s -- remove
+```
 
 MIT licence. The lettering is Bebas Neue and Manrope, under the SIL Open Font License (see `fonts`).
