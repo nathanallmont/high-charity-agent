@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - run: shellcheck -e SC2002 install.sh test/install.sh
-      - run: sudo apt-get install -y -q linux-tools-$(uname -r) linux-modules-extra-$(uname -r)
+      - run: sudo apt-get update -q && sudo apt-get install -y -q linux-tools-$(uname -r)
       - run: bash test/install.sh
   store:
     needs: test
