@@ -53,19 +53,30 @@ sleep 13
 want active "$(systemctl is-active high-charity-agent || true)"
 
 echo "== a program that can't run here, or a failed update, leaves the old one running"
-mkdir -p /tmp/arm /tmp/full
-printf '#!/bin/sh\necho armv7l\n' >/tmp/arm/uname
+mkdir -p /tmp/other /tmp/full
+other=x86_64
+if [ "$(uname -m)" = x86_64 ]; then other=aarch64; fi
+printf '#!/bin/sh\necho %s\n' $other >/tmp/other/uname
 printf '#!/bin/sh\necho "No space left on device" >&2\nexit 1\n' >/tmp/full/mv
-chmod +x /tmp/arm/uname /tmp/full/mv
-for broken in arm full; do
+chmod +x /tmp/other/uname /tmp/full/mv
+for broken in other full; do
   out=$(cat install.sh | sudo env PATH="/tmp/$broken:$PATH" sh 2>&1) && { echo "should have failed: $out"; exit 1; }
   echo "$out"
-  case $broken in arm) want "can't run on this computer" "$out" ;; full) want "No space left" "$out" ;; esac
+  case $broken in other) want "can't run on this computer" "$out" ;; full) want "No space left" "$out" ;; esac
   sleep 2
   want '"radio"' "$(state)"
   want active "$(systemctl is-active high-charity-agent || true)"
 done
 if ls /usr/local/bin/*.new /etc/systemd/system/*.new 2>/dev/null; then exit 1; fi
+
+if [ "$(uname -m)" = aarch64 ]; then
+  echo "== the 32-bit Pi version works"
+  mkdir -p /tmp/pi32
+  printf '#!/bin/sh\necho armv7l\n' >/tmp/pi32/uname
+  chmod +x /tmp/pi32/uname
+  want "Radio: connected" "$(sudo env PATH="/tmp/pi32:$PATH" sh install.sh)"
+  want "32-bit" "$(file /usr/local/bin/high-charity-agent)"
+fi
 
 echo "== a refused key can be replaced"
 new="hc-$(printf '1%.0s' {1..40})"
