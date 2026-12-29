@@ -8,7 +8,7 @@
   IgnorableNamespaces="uap desktop rescap">
   <Identity Name="{Name}" Publisher="{Publisher}" Version="{Version}" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>High Charity Packet Collection Agent</DisplayName>
+    <DisplayName>High Charity Packet Collection Agent2</DisplayName>
     <PublisherDisplayName>{PublisherName}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -21,7 +21,7 @@
   <Applications>
     <Application Id="Agent" Executable="High-Charity-Agent-Windows.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="High Charity Packet Collection Agent"
+        DisplayName="High Charity Packet Collection Agent2"
         Description="Sends which packets your MeshCore radio hears to the High Charity map."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -29,7 +29,7 @@
       <Extensions>
         <!-- Off until switched on in Windows Settings, Apps, Startup. -->
         <desktop:Extension Category="windows.startupTask" Executable="High-Charity-Agent-Windows.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="HighCharityAgent" Enabled="false" DisplayName="High Charity Packet Collection Agent" />
+          <desktop:StartupTask TaskId="HighCharityAgent" Enabled="false" DisplayName="High Charity Packet Collection Agent2" />
         </desktop:Extension>
       </Extensions>
     </Application>
