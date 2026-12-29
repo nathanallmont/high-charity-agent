@@ -52,6 +52,35 @@ sudo systemctl kill -s KILL high-charity-agent
 sleep 13
 want active "$(systemctl is-active high-charity-agent || true)"
 
+echo "== a program that can't run here, or a failed update, leaves the old one running"
+mkdir -p /tmp/arm /tmp/full
+printf '#!/bin/sh\necho armv7l\n' >/tmp/arm/uname
+printf '#!/bin/sh\necho "No space left on device" >&2\nexit 1\n' >/tmp/full/mv
+chmod +x /tmp/arm/uname /tmp/full/mv
+for broken in arm full; do
+  out=$(cat install.sh | sudo env PATH="/tmp/$broken:$PATH" sh 2>&1) && { echo "should have failed: $out"; exit 1; }
+  echo "$out"
+  case $broken in arm) want "can't run on this computer" "$out" ;; full) want "No space left" "$out" ;; esac
+  sleep 2
+  want '"radio"' "$(state)"
+  want active "$(systemctl is-active high-charity-agent || true)"
+done
+if ls /usr/local/bin/*.new /etc/systemd/system/*.new 2>/dev/null; then exit 1; fi
+
+echo "== a refused key can be replaced"
+new="hc-$(printf '1%.0s' {1..40})"
+python3 test/server.py "$new" &
+sudo mkdir -p /etc/systemd/system/high-charity-agent.service.d
+printf '[Service]\nExecStart=\nExecStart=/usr/local/bin/high-charity-agent --no-window --data /var/lib/high-charity-agent --url http://127.0.0.1:9462\n' |
+  sudo tee /etc/systemd/system/high-charity-agent.service.d/test.conf
+want "not accepted" "$(pipe)"
+out=$(printf '%s\n' "$new" | script -qec "cat install.sh | sudo sh" /dev/null)
+echo "$out"
+want "Key: not accepted" "$out"
+want "Key: accepted" "$out"
+want "Radio: connected" "$out"
+sudo grep -q "$new" /var/lib/high-charity-agent/settings.json
+
 echo "== removes everything"
 pipe remove
 if id high-charity-agent 2>/dev/null; then exit 1; fi
@@ -59,4 +88,30 @@ for left in /usr/local/bin/high-charity-agent /etc/systemd/system/high-charity-a
   if sudo test -e "$left"; then echo "left behind: $left"; exit 1; fi
 done
 pipe remove
+sudo rm -r /etc/systemd/system/high-charity-agent.service.d
+
+echo "== takes over from an agent set up by hand"
+by_hand() {
+  mkdir -p ~/.config/high-charity-agent
+  echo "{\"key\":\"$key\",\"paused\":false}" >~/.config/high-charity-agent/settings.json
+  echo '{"waiting":[{"at":1,"route":"flood","type":2,"hops":0}]}' >~/.config/high-charity-agent/waiting.json
+}
+by_hand
+curl -fsSL -o /tmp/by-hand "https://github.com/nathanallmont/high-charity-agent/releases/latest/download/$([ "$(uname -m)" = x86_64 ] && echo high-charity-agent-linux || echo high-charity-agent-pi-64bit)"
+chmod +x /tmp/by-hand
+/tmp/by-hand --no-window --port /dev/null &
+hand=$!
+sleep 2
+out=$(pipe 2>&1) && { echo "should have refused: $out"; exit 1; }
+want "already using" "$out"
+kill $hand
+sleep 2
+out=$(pipe)
+echo "$out"
+want "Your key is kept" "$out"
+[[ $(state) == *'"waiting":'[1-9]* ]]
+if [ -e ~/.config/high-charity-agent ]; then echo "old folder left"; exit 1; fi
+by_hand
+pipe remove
+if [ -e ~/.config/high-charity-agent ]; then echo "old folder left after remove"; exit 1; fi
 echo "All passed"
