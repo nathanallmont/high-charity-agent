@@ -34,7 +34,7 @@ It has been tested on 64-bit Linux with a pretend USB radio, not yet on a real R
 
 ## Updating
 
-The window says when an update is available; on a Pi or server, the log does. On Windows, quit the agent, then replace it with the new download. On a Pi or Linux PC, run the same line again. Your key is kept. Nothing is ever installed by itself.
+The window says when an update is available; on a Pi or server, the log does. On Windows, quit the agent, then replace it with the new download. On a Pi or Linux PC, run the same line again; if you first set the agent up by hand, it moves your key and unsent packets across. Your key is kept, or asked for again if High Charity no longer accepts it. Nothing is ever installed by itself.
 
 ## What is sent
 
