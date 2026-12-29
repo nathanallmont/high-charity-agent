@@ -71,31 +71,34 @@ move_old() {
 
 has_key() { grep -q '"key":"hc-' "$1/settings.json" 2>/dev/null; }
 has_terminal() { (: </dev/tty) 2>/dev/null; }
-window() { path=$1; shift; curl -fs --noproxy '*' --max-time 5 "$@" "$WINDOW$path"; }
 
-# Sent to the agent's own window, as a command's options can be seen by everyone on the computer.
-save_key() {
-  failed=0
-  printf %s "$1" | window /key -H "Origin: $WINDOW" --data-binary @- >/dev/null || failed=$?
-  case $failed in
-    0) return 0 ;;
-    22) return 1 ;;
-    *) stop "The agent stopped answering. To see why: journalctl -u $NAME" ;;
-  esac
+good_key() {
+  key=$(printf %s "$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+  printf '%s\n' "$key" | grep -qxE 'hc-[0-9a-f]{40}'
 }
 
 ask_key() {
   if [ -n "${HC_KEY:-}" ]; then
-    save_key "$HC_KEY" || stop "That doesn't look like a High Charity key."
+    good_key "$HC_KEY" || stop "That doesn't look like a High Charity key."
     return
   fi
   has_terminal || stop "Run this in a terminal, so it can ask for your key."
   while :; do
     printf 'Paste your High Charity key, then press Enter: ' >/dev/tty
-    read -r key </dev/tty || stop "No key was given."
-    if save_key "$key"; then return; fi
+    read -r typed </dev/tty || stop "No key was given."
+    if good_key "$typed"; then return; fi
     say "That doesn't look like a High Charity key. It starts with hc-"
   done
+}
+
+# Written while the agent is stopped, straight into its own folder, so no other program or user can see it.
+save_key() {
+  paused=false
+  if grep -q '"paused":true' "$DATA/settings.json" 2>/dev/null; then paused=true; fi
+  # shellcheck disable=SC2016
+  printf '{"key":"%s","paused":%s}' "$key" $paused |
+    runuser -u $NAME -- sh -c 'umask 077; cat >"$1.new" && mv "$1.new" "$1"' sh "$DATA/settings.json" ||
+    stop "Your key could not be saved."
 }
 
 write_service() {
@@ -122,7 +125,7 @@ WantedBy=multi-user.target
 EOF
 }
 
-running() { systemctl -q is-active $NAME && state=$(window /state); }
+running() { systemctl -q is-active $NAME && state=$(curl -fs --noproxy '*' --max-time 5 "$WINDOW/state"); }
 
 wait_running() {
   for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -150,6 +153,12 @@ report() {
     if [ -n "${HC_KEY:-}" ] || ! has_terminal; then break; fi
     say "The agent keeps running: press Ctrl+C to stop here, and run this again when you have the new key."
     ask_key
+    stopped=yes
+    systemctl stop $NAME
+    save_key
+    systemctl start $NAME
+    stopped=
+    wait_running
     wait_checked
   done
   case "$state" in
@@ -176,7 +185,7 @@ main() {
     return
   fi
   file=$(which_file) || stop "There is no agent for this kind of computer ($(uname -m))."
-  for need in systemctl curl sha256sum useradd; do
+  for need in systemctl curl sha256sum useradd runuser; do
     command -v $need >/dev/null || stop "This Linux has no $need, which the installer needs."
   done
   if ! find_old && ! has_key "$DATA" && [ -z "${HC_KEY:-}" ] && ! has_terminal; then
@@ -188,6 +197,8 @@ main() {
   download
   install -m 755 "$tmp/$file" "$PROGRAM.new"
   version=$("$PROGRAM.new" --version 2>&1) || stop "The agent can't run on this computer: $version"
+  key=
+  if [ -n "${HC_KEY:-}" ] || ! { has_key "$DATA" || has_key "$old"; }; then ask_key; fi
   make_user
   write_service
 
@@ -197,6 +208,7 @@ main() {
   curl -s --noproxy '*' --max-time 5 -o /dev/null "$WINDOW" || busy=$?
   [ $busy = 7 ] || stop "Something is already using $WINDOW. If the agent is open, quit it, then run this again."
   move_old
+  if [ -n "$key" ]; then save_key; else say "Your key is kept."; fi
   mv "$PROGRAM.new" "$PROGRAM"
   mv "$SERVICE.new" "$SERVICE"
   systemctl daemon-reload
@@ -205,7 +217,6 @@ main() {
   stopped=
 
   wait_running
-  if [ -n "${HC_KEY:-}" ] || ! has_key "$DATA"; then ask_key; else say "Your key is kept."; fi
   report
   say "Version $version is installed and starts with the computer."
 }
