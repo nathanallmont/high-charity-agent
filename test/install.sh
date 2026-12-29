@@ -125,4 +125,16 @@ if [ -e ~/.config/high-charity-agent ]; then echo "old folder left"; exit 1; fi
 by_hand
 pipe remove
 if [ -e ~/.config/high-charity-agent ]; then echo "old folder left after remove"; exit 1; fi
+
+echo "== another program that takes the agent's address is never sent the key"
+sudo mkdir -p /etc/systemd/system/high-charity-agent.service.d
+printf '[Service]\nExecStartPre=/bin/sleep 2\n' | sudo tee /etc/systemd/system/high-charity-agent.service.d/test.conf
+python3 test/impostor.py >/tmp/impostor &
+KEY=$key pipe || true
+cat /tmp/impostor
+want "/state" "$(cat /tmp/impostor)"
+if grep -q "hc-" /tmp/impostor; then echo "the key was sent to it"; exit 1; fi
+want active "$(systemctl is-active high-charity-agent || true)"
+sudo grep -q "$key" /var/lib/high-charity-agent/settings.json
+pipe remove
 echo "All passed"
