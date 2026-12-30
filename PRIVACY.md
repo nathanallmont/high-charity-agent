@@ -32,4 +32,8 @@ Your key, your settings and up to 20,000 packets waiting to be sent are kept in 
 
 ## Stopping
 
-**Pause** or **Quit** stops it at once. To have everything only your radio heard taken off the map and your key deleted, ask whoever gave you the key, or [open an issue](https://github.com/nathanallmont/high-charity-agent/issues) without putting your key in it.
+**Pause** or **Quit** stops it at once. To have everything only your radio heard taken off the map and your key deleted, email [privacy@setcourse.site](mailto:privacy@setcourse.site). Never put your key in the email.
+
+## Contact
+
+For anything about privacy, email [privacy@setcourse.site](mailto:privacy@setcourse.site).
