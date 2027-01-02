@@ -48,8 +48,8 @@ func handler(a *agent, addr string, quit func()) http.Handler {
 	})
 	mux.HandleFunc("POST /key", func(w http.ResponseWriter, r *http.Request) {
 		b, err := io.ReadAll(io.LimitReader(r.Body, 200))
-		if err != nil || !a.setKey(string(b)) {
-			http.Error(w, "That doesn't look like a High Charity key.", http.StatusBadRequest)
+		if err != nil || !a.enter(string(b)) {
+			http.Error(w, "That doesn't look like a High Charity code or key.", http.StatusBadRequest)
 		}
 	})
 	mux.HandleFunc("POST /pause", func(http.ResponseWriter, *http.Request) { a.pause(true) })

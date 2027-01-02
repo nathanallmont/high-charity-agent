@@ -19,6 +19,8 @@ import (
 const testKey = "hc-0123456789abcdef0123456789abcdef01234567"
 
 type call struct {
+	Path    string   `json:"-"`
+	Code    string   `json:"p_code"`
 	Key     string   `json:"p_key"`
 	Batch   string   `json:"p_batch"`
 	Packets []Packet `json:"p_packets"`
@@ -35,11 +37,12 @@ func newServer(t *testing.T, answers ...string) *server {
 	s := &server{}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var c call
-		if r.URL.Path != "/rest/v1/rpc/listener_send" || r.Header.Get("Content-Profile") != "high_charity" || json.NewDecoder(r.Body).Decode(&c) != nil {
+		if !strings.HasPrefix(r.URL.Path, "/rest/v1/rpc/listener_") || r.Header.Get("Content-Profile") != "high_charity" || json.NewDecoder(r.Body).Decode(&c) != nil {
 			t.Errorf("unexpected request %s", r.URL)
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		c.Path = strings.TrimPrefix(r.URL.Path, "/rest/v1/rpc/")
 		s.calls = append(s.calls, c)
 		answer := answers[min(len(s.calls), len(answers))-1]
 		if answer == "down" {

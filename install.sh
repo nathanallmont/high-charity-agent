@@ -69,25 +69,29 @@ move_old() {
   rm -rf "$old"
 }
 
-has_key() { grep -q '"key":"hc-' "$1/settings.json" 2>/dev/null; }
+has_key() { grep -qE '"(key":"hc-|code":"[0-9A-Z])' "$1/settings.json" 2>/dev/null; }
 has_terminal() { (: </dev/tty) 2>/dev/null; }
 
+# Takes the short code High Charity sends, in any case and with or without its dash, or a whole key.
 good_key() {
+  code=
   key=$(printf %s "$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
-  printf '%s\n' "$key" | grep -qxE 'hc-[0-9a-f]{40}'
+  if printf '%s\n' "$key" | grep -qxE 'hc-[0-9a-f]{40}'; then return 0; fi
+  code=$(printf %s "$key" | tr -d -- - | tr '[:lower:]' '[:upper:]')
+  printf '%s\n' "$code" | grep -qxE '[2-9A-HJKMNP-Z]{8}'
 }
 
 ask_key() {
   if [ -n "${HC_KEY:-}" ]; then
-    good_key "$HC_KEY" || stop "That doesn't look like a High Charity key."
+    good_key "$HC_KEY" || stop "That doesn't look like a High Charity code or key."
     return
   fi
-  has_terminal || stop "Run this in a terminal, so it can ask for your key."
+  has_terminal || stop "Run this in a terminal, so it can ask for your code."
   while :; do
-    printf 'Paste your High Charity key, then press Enter: ' >/dev/tty
-    read -r typed </dev/tty || stop "No key was given."
+    printf 'Type your High Charity code, then press Enter: ' >/dev/tty
+    read -r typed </dev/tty || stop "No code was given."
     if good_key "$typed"; then return; fi
-    say "That doesn't look like a High Charity key. It starts with hc-"
+    say "That doesn't look like a High Charity code. It has 8 letters and numbers, like K7Q4-MP2X."
   done
 }
 
@@ -95,10 +99,11 @@ ask_key() {
 save_key() {
   paused=false
   if grep -q '"paused":true' "$DATA/settings.json" 2>/dev/null; then paused=true; fi
+  if [ -n "$code" ]; then key=$(sed -n 's/.*"key":"\(hc-[0-9a-f]*\)".*/\1/p' "$DATA/settings.json" 2>/dev/null) || key=; fi
   # shellcheck disable=SC2016
-  printf '{"key":"%s","paused":%s}' "$key" $paused |
+  printf '{"key":"%s","code":"%s","paused":%s}' "$key" "$code" $paused |
     runuser -u $NAME -- sh -c 'umask 077; cat >"$1.new" && mv "$1.new" "$1"' sh "$DATA/settings.json" ||
-    stop "Your key could not be saved."
+    stop "Your code could not be saved."
 }
 
 write_service() {
@@ -140,6 +145,7 @@ wait_checked() {
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     sleep 2
     running || stop "The agent stopped. To see why: journalctl -u $NAME"
+    case "$state" in *'"code":"checking"'*) continue ;; *'"code":"refused"'*) return ;; esac
     case "$state" in *'"radio":true'*'"key":"ok"'* | *'"key":"refused"'*) return ;; esac
   done
 }
@@ -148,10 +154,13 @@ report() {
   say "Looking for your radio..."
   wait_checked
   while :; do
-    case "$state" in *'"key":"refused"'*) ;; *) break ;; esac
-    say "Key: not accepted. Ask High Charity for a new one."
+    case "$state" in
+      *'"code":"refused"'*) say "Code: not accepted. Check it, or ask High Charity for a new one." ;;
+      *'"key":"refused"'*) say "Key: not accepted. Ask High Charity for a new code." ;;
+      *) break ;;
+    esac
     if [ -n "${HC_KEY:-}" ] || ! has_terminal; then break; fi
-    say "The agent keeps running: press Ctrl+C to stop here, and run this again when you have the new key."
+    say "The agent keeps running: press Ctrl+C to stop here, and run this again when you have the new code."
     ask_key
     stopped=yes
     systemctl stop $NAME
@@ -167,7 +176,7 @@ report() {
   esac
   case "$state" in
     *'"key":"ok"'*) say "Key: accepted" ;;
-    *'"key":"refused"'*) ;;
+    *'"key":"refused"'* | *'"code":"refused"'*) ;;
     *) say "Key: not checked yet. The agent keeps trying." ;;
   esac
 }
@@ -189,7 +198,7 @@ main() {
     command -v $need >/dev/null || stop "This Linux has no $need, which the installer needs."
   done
   if ! find_old && ! has_key "$DATA" && [ -z "${HC_KEY:-}" ] && ! has_terminal; then
-    stop "Run this in a terminal, so it can ask for your key."
+    stop "Run this in a terminal, so it can ask for your code."
   fi
   stopped=
   tmp=$(mktemp -d)
@@ -198,6 +207,7 @@ main() {
   install -m 755 "$tmp/$file" "$PROGRAM.new"
   version=$("$PROGRAM.new" --version 2>&1) || stop "The agent can't run on this computer: $version"
   key=
+  code=
   if [ -n "${HC_KEY:-}" ] || ! { has_key "$DATA" || has_key "$old"; }; then ask_key; fi
   make_user
   write_service
@@ -208,7 +218,7 @@ main() {
   curl -s --noproxy '*' --max-time 5 -o /dev/null "$WINDOW" || busy=$?
   [ $busy = 7 ] || stop "Something is already using $WINDOW. If the agent is open, quit it, then run this again."
   move_old
-  if [ -n "$key" ]; then save_key; else say "Your key is kept."; fi
+  if [ -n "$key$code" ]; then save_key; else say "Your key is kept."; fi
   mv "$PROGRAM.new" "$PROGRAM"
   mv "$SERVICE.new" "$SERVICE"
   systemctl daemon-reload
