@@ -5,18 +5,29 @@ cd "$(dirname "$0")/.."
 key="hc-$(printf '0%.0s' {1..40})"
 state() { curl -fs http://127.0.0.1:8462/state; }
 want() { grep -qF -- "$1" <<<"$2" || { echo "wanted: $1"; echo "got: $2"; sudo journalctl -u high-charity-agent --no-pager | tail -20; exit 1; }; }
-pipe() { cat install.sh | sudo env HC_KEY="${KEY:-}" sh -s -- "$@"; }
+pipe() { cat /tmp/agent/install.sh | sudo env HC_KEY="${KEY:-}" sh -s -- "$@"; }
+
+# The installer is pointed at this version's own agent, not the last release.
+mkdir -p /tmp/agent
+build() { CGO_ENABLED=0 GOOS=linux GOARCH=$2 GOARM=6 go build -ldflags "-X main.version=9.9.9" -o "/tmp/agent/$1" .; }
+build high-charity-agent-linux amd64
+build high-charity-agent-pi-64bit arm64
+build high-charity-agent-pi-32bit arm
+(cd /tmp/agent && sha256sum high-charity-agent-* >SHA256SUMS.txt)
+sed 's#^FROM=.*#FROM=http://127.0.0.1:9463#' install.sh >/tmp/agent/install.sh
+grep -qx 'FROM=http://127.0.0.1:9463' /tmp/agent/install.sh
+python3 -m http.server 9463 --bind 127.0.0.1 --directory /tmp/agent >/dev/null 2>&1 &
 
 # Nothing from this test may reach High Charity.
 for host in high-charity.online "$(grep -oE '[a-z]+\.supabase\.co' address.go)"; do echo "127.0.0.1 $host" | sudo tee -a /etc/hosts; done
 
 echo "== refuses without sudo, without a terminal and with a bad key"
-want "with sudo" "$(sh install.sh 2>&1 || true)"
-want "ask for your code" "$(sudo setsid sh install.sh </dev/null 2>&1 || true)"
+want "with sudo" "$(sh /tmp/agent/install.sh 2>&1 || true)"
+want "ask for your code" "$(sudo setsid sh /tmp/agent/install.sh </dev/null 2>&1 || true)"
 want "doesn't look like" "$(KEY=nonsense pipe 2>&1 || true)"
 
 echo "== asks for the code and installs, no radio"
-out=$(printf 'wrong\n%s\n' "$key" | script -qec "cat install.sh | sudo sh" /dev/null)
+out=$(printf 'wrong\n%s\n' "$key" | script -qec "cat /tmp/agent/install.sh | sudo sh" /dev/null)
 echo "$out"
 want "like K7Q4-MP2X" "$out"
 want "Radio: not found yet" "$out"
@@ -60,7 +71,7 @@ printf '#!/bin/sh\necho %s\n' $other >/tmp/other/uname
 printf '#!/bin/sh\necho "No space left on device" >&2\nexit 1\n' >/tmp/full/mv
 chmod +x /tmp/other/uname /tmp/full/mv
 for broken in other full; do
-  out=$(cat install.sh | sudo env PATH="/tmp/$broken:$PATH" sh 2>&1) && { echo "should have failed: $out"; exit 1; }
+  out=$(cat /tmp/agent/install.sh | sudo env PATH="/tmp/$broken:$PATH" sh 2>&1) && { echo "should have failed: $out"; exit 1; }
   echo "$out"
   case $broken in other) want "can't run on this computer" "$out" ;; full) want "No space left" "$out" ;; esac
   sleep 2
@@ -74,7 +85,7 @@ if [ "$(uname -m)" = aarch64 ]; then
   mkdir -p /tmp/pi32
   printf '#!/bin/sh\necho armv7l\n' >/tmp/pi32/uname
   chmod +x /tmp/pi32/uname
-  want "Radio: connected" "$(sudo env PATH="/tmp/pi32:$PATH" sh install.sh)"
+  want "Radio: connected" "$(sudo env PATH="/tmp/pi32:$PATH" sh /tmp/agent/install.sh)"
   want "32-bit" "$(file /usr/local/bin/high-charity-agent)"
 fi
 
@@ -85,7 +96,7 @@ sudo mkdir -p /etc/systemd/system/high-charity-agent.service.d
 printf '[Service]\nExecStart=\nExecStart=/usr/local/bin/high-charity-agent --no-window --data /var/lib/high-charity-agent --url http://127.0.0.1:9462\n' |
   sudo tee /etc/systemd/system/high-charity-agent.service.d/test.conf
 want "not accepted" "$(pipe)"
-out=$(printf '%s\n' "$new" | script -qec "cat install.sh | sudo sh" /dev/null)
+out=$(printf '%s\n' "$new" | script -qec "cat /tmp/agent/install.sh | sudo sh" /dev/null)
 echo "$out"
 want "Key: not accepted" "$out"
 want "Key: accepted" "$out"
@@ -95,7 +106,7 @@ sudo grep -q "$new" /var/lib/high-charity-agent/settings.json
 echo "== a code is swapped for a key, and a wrong one keeps the key in use"
 want "Code: not accepted" "$(KEY=2222-2222 pipe)"
 sudo grep -q "$new" /var/lib/high-charity-agent/settings.json
-out=$(printf 'k7q4-mp2x\n' | script -qec "cat install.sh | sudo env HC_KEY=33333333 sh; cat install.sh | sudo env HC_KEY=k7q4-mp2x sh" /dev/null)
+out=$(printf 'k7q4-mp2x\n' | script -qec "cat /tmp/agent/install.sh | sudo env HC_KEY=33333333 sh; cat /tmp/agent/install.sh | sudo env HC_KEY=k7q4-mp2x sh" /dev/null)
 echo "$out"
 want "Code: not accepted" "$out"
 want "Key: accepted" "$out"
