@@ -17,6 +17,8 @@ var keyShape = regexp.MustCompile(`^hc-[0-9a-f]{40}$`)
 type settings struct {
 	Key     string   `json:"key"`
 	Paused  bool     `json:"paused"`
+	Code    string   `json:"code,omitempty"`    // typed in, not yet accepted
+	NewKey  string   `json:"newKey,omitempty"`  // what the code will be swapped for
 	Address *Address `json:"address,omitempty"` // the last one the website gave
 }
 
@@ -25,7 +27,8 @@ type State struct {
 	Agent      string `json:"agent"`
 	Version    string `json:"version"`
 	Radio      bool   `json:"radio"`
-	Key        string `json:"key"` // none, unchecked, ok or refused
+	Key        string `json:"key"`  // none, unchecked, ok or refused
+	Code       string `json:"code"` // checking or refused, otherwise empty
 	Name       string `json:"name"`
 	Today      int    `json:"today"`
 	Waiting    int    `json:"waiting"`
@@ -54,6 +57,7 @@ type agent struct {
 
 	lookupEvery time.Duration
 	lookupRetry time.Duration
+	joinRetry   time.Duration
 
 	mu    sync.Mutex
 	set   settings
@@ -69,10 +73,10 @@ func newAgent(dir, url string) (*agent, error) {
 	}
 	a := &agent{dir: dir, queue: loadQueue(filepath.Join(dir, "waiting.json")), sender: newSender(url),
 		sendEvery: 5 * time.Minute, quietSend: 30 * time.Minute, batchGap: 15 * time.Second, wake: make(chan struct{}, 1),
-		lookupEvery: 24 * time.Hour, lookupRetry: time.Hour}
+		lookupEvery: 24 * time.Hour, lookupRetry: time.Hour, joinRetry: 30 * time.Second}
 	if b, err := os.ReadFile(filepath.Join(dir, "settings.json")); err == nil {
 		if err := json.Unmarshal(b, &a.set); err != nil {
-			log.Print("settings could not be read; paste the key in again")
+			log.Print("settings could not be read; enter the code or key again")
 		}
 	}
 	if a.sender.lookupURL != "" && a.set.Address != nil {
@@ -85,6 +89,14 @@ func newAgent(dir, url string) (*agent, error) {
 	a.state = State{Agent: "high-charity-agent", Version: version, Online: true, Key: "none", Tray: hasTray}
 	if a.set.Key != "" {
 		a.state.Key = "unchecked"
+	}
+	if a.set.Code != "" && !keyShape.MatchString(a.set.NewKey) { // left by the installer
+		if !a.setCode(a.set.Code) {
+			a.set.Code = ""
+		}
+	}
+	if a.set.Code != "" {
+		a.state.Code = "checking"
 	}
 	return a, nil
 }
@@ -106,6 +118,7 @@ func (a *agent) setKey(key string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.set.Key, a.state.Key, a.state.Name = key, "unchecked", ""
+	a.set.Code, a.set.NewKey, a.state.Code = "", "", ""
 	if err := a.save(); err != nil {
 		log.Print("the key could not be saved: ", err)
 	}
@@ -237,8 +250,12 @@ func (a *agent) run(ctx context.Context) {
 		}
 		a.findAddress(ctx)
 		wait = a.sendEvery
+		again := a.join(ctx)
 		if a.send(ctx) {
 			wait = a.batchGap
+		}
+		if again {
+			wait = min(wait, a.joinRetry)
 		}
 		if err := a.queue.save(); err != nil {
 			log.Print("what is waiting could not be saved: ", err)

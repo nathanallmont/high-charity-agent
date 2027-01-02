@@ -41,11 +41,16 @@ func (s *sender) post(ctx context.Context, key string, b Batch) (reply, error) {
 	if packets == nil {
 		packets = []Packet{}
 	}
-	body, err := json.Marshal(map[string]any{"p_key": key, "p_batch": b.ID, "p_version": version, "p_packets": packets})
+	return s.call(ctx, "listener_send", map[string]any{"p_key": key, "p_batch": b.ID, "p_version": version, "p_packets": packets})
+}
+
+// call asks one of High Charity's two functions for agents.
+func (s *sender) call(ctx context.Context, name string, args map[string]any) (reply, error) {
+	body, err := json.Marshal(args)
 	if err != nil {
 		return reply{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.to.URL+"/rest/v1/rpc/listener_send", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.to.URL+"/rest/v1/rpc/"+name, bytes.NewReader(body))
 	if err != nil {
 		return reply{}, err
 	}

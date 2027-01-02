@@ -2,7 +2,7 @@
 
 A small program that sends what your MeshCore radio hears to the [High Charity](https://high-charity.online) map.
 
-You need a key first: see [Join us](https://high-charity.online/join).
+You need a code first: see [Join us](https://high-charity.online/join).
 
 ## What you need
 
@@ -14,7 +14,7 @@ You need a key first: see [Join us](https://high-charity.online/join).
 
 1. Download [High-Charity-Agent-Windows.exe](https://github.com/nathanallmont/high-charity-agent/releases/latest/download/High-Charity-Agent-Windows.exe).
 2. Open it. Windows may say it doesn't recognise the program, because it isn't signed: choose **More info**, then **Run anyway**.
-3. Plug in your radio, paste in your key and choose **Save**.
+3. Plug in your radio, type in the code we sent you and choose **Join**. If you have a long key instead, choose **I have a key**.
 
 **Minimise** puts the window away and leaves the agent running, as the icon by the clock: click it to see the window again, or right-click it to pause or quit. To start it with Windows, press Windows+R, type `shell:startup`, and put a shortcut to the program in that folder.
 
@@ -26,7 +26,7 @@ Plug in your radio, then paste this into a terminal:
 curl -fsSL https://raw.githubusercontent.com/nathanallmont/high-charity-agent/main/install.sh | sudo sh
 ```
 
-It picks the right version for your computer, checks the download, asks for your key and starts the agent with the computer. The agent runs as its own user, which can reach USB radios and its own folder (`/var/lib/high-charity-agent`). [Read what it does](install.sh) first if you like.
+It picks the right version for your computer, checks the download, asks for your code and starts the agent with the computer. The agent runs as its own user, which can reach USB radios and its own folder (`/var/lib/high-charity-agent`). [Read what it does](install.sh) first if you like.
 
 `journalctl -u high-charity-agent` shows what the agent is doing. On a desktop, http://127.0.0.1:8462 shows its window.
 
@@ -34,7 +34,7 @@ It has been tested on 64-bit Linux with a pretend USB radio, not yet on a real R
 
 ## Updating
 
-The window says when an update is available; on a Pi or server, the log does. On Windows, quit the agent, then replace it with the new download. On a Pi or Linux PC, run the same line again; if you first set the agent up by hand, it moves your key and unsent packets across. Your key is kept, or asked for again if High Charity no longer accepts it. Nothing is ever installed by itself.
+The window says when an update is available; on a Pi or server, the log does. On Windows, quit the agent, then replace it with the new download. On a Pi or Linux PC, run the same line again; if you first set the agent up by hand, it moves your key and unsent packets across. Your key is kept, or a code is asked for if High Charity no longer accepts it. Nothing is ever installed by itself.
 
 ## What is sent
 
@@ -54,7 +54,7 @@ See also the [privacy page](PRIVACY.md).
 | Option | What it does |
 | --- | --- |
 | `--port COM3` | Use this port instead of finding the radio |
-| `--key KEY` | Save your key, then stop |
+| `--key CODE` | Save your code or key, then stop |
 | `--no-window` | Run without opening the window |
 
 ## Stop taking part

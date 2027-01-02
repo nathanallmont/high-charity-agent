@@ -21,7 +21,7 @@ func main() {
 	home, _ := os.UserConfigDir()
 	dir := flag.String("data", filepath.Join(home, "high-charity-agent"), "where the key and unsent packets are kept")
 	port := flag.String("port", "", "the radio's port, such as COM3 or /dev/ttyUSB0 (found by itself when left out)")
-	key := flag.String("key", "", "save your key, then stop")
+	key := flag.String("key", "", "save your code or key, then stop")
 	noWindow := flag.Bool("no-window", false, "run without opening the window")
 	url := flag.String("url", "", "send to this address instead of asking high-charity.online")
 	show := flag.Bool("version", false, "print the version")
@@ -41,10 +41,10 @@ func run(dir, port, key, url string, noWindow bool) error {
 		return err
 	}
 	if key != "" {
-		if !a.setKey(key) {
-			return fmt.Errorf("that doesn't look like a High Charity key")
+		if !a.enter(key) {
+			return fmt.Errorf("that doesn't look like a High Charity code or key")
 		}
-		fmt.Println("Key saved.")
+		fmt.Println("Saved. It is checked when the agent next runs.")
 		return nil
 	}
 	l, running, err := listen()

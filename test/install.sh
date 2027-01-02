@@ -12,13 +12,13 @@ for host in high-charity.online "$(grep -oE '[a-z]+\.supabase\.co' address.go)";
 
 echo "== refuses without sudo, without a terminal and with a bad key"
 want "with sudo" "$(sh install.sh 2>&1 || true)"
-want "ask for your key" "$(sudo setsid sh install.sh </dev/null 2>&1 || true)"
+want "ask for your code" "$(sudo setsid sh install.sh </dev/null 2>&1 || true)"
 want "doesn't look like" "$(KEY=nonsense pipe 2>&1 || true)"
 
-echo "== asks for the key and installs, no radio"
+echo "== asks for the code and installs, no radio"
 out=$(printf 'wrong\n%s\n' "$key" | script -qec "cat install.sh | sudo sh" /dev/null)
 echo "$out"
-want "It starts with hc-" "$out"
+want "like K7Q4-MP2X" "$out"
 want "Radio: not found yet" "$out"
 want "starts with the computer" "$out"
 want "enabled" "$(systemctl is-enabled high-charity-agent)"
@@ -80,7 +80,7 @@ fi
 
 echo "== a refused key can be replaced"
 new="hc-$(printf '1%.0s' {1..40})"
-python3 test/server.py "$new" &
+python3 test/server.py "$new" K7Q4MP2X &
 sudo mkdir -p /etc/systemd/system/high-charity-agent.service.d
 printf '[Service]\nExecStart=\nExecStart=/usr/local/bin/high-charity-agent --no-window --data /var/lib/high-charity-agent --url http://127.0.0.1:9462\n' |
   sudo tee /etc/systemd/system/high-charity-agent.service.d/test.conf
@@ -91,6 +91,16 @@ want "Key: not accepted" "$out"
 want "Key: accepted" "$out"
 want "Radio: connected" "$out"
 sudo grep -q "$new" /var/lib/high-charity-agent/settings.json
+
+echo "== a code is swapped for a key, and a wrong one keeps the key in use"
+want "Code: not accepted" "$(KEY=2222-2222 pipe)"
+sudo grep -q "$new" /var/lib/high-charity-agent/settings.json
+out=$(printf 'k7q4-mp2x\n' | script -qec "cat install.sh | sudo env HC_KEY=33333333 sh; cat install.sh | sudo env HC_KEY=k7q4-mp2x sh" /dev/null)
+echo "$out"
+want "Code: not accepted" "$out"
+want "Key: accepted" "$out"
+sudo grep -qE '"key":"hc-[0-9a-f]{40}"' /var/lib/high-charity-agent/settings.json
+if sudo grep -qE "$new|K7Q4MP2X" /var/lib/high-charity-agent/settings.json; then echo "the code was not swapped"; exit 1; fi
 
 echo "== removes everything"
 pipe remove

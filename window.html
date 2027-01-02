@@ -39,7 +39,10 @@
   form, .buttons { display: flex; gap: 8px; margin-top: 14px; }
   input { flex: 1; min-width: 0; padding: 9px 16px; border: 1px solid #3d5a6b; border-radius: 99px; background: #0f1d26; color: inherit; font: inherit; }
   button { flex: 1; padding: 9px 4px; border: 1px solid #3d5a6b; border-radius: 99px; background: #1c303c; color: inherit; font: 600 13.5px Manrope, system-ui, sans-serif; cursor: pointer; }
-  button:hover { border-color: #6fcfc1; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:hover:enabled { border-color: #6fcfc1; }
+  input.code { padding: 6px 16px; border-color: #f2996a; font: 24px/1.2 "Bebas Neue", sans-serif; letter-spacing: 0.14em; text-align: center; text-transform: uppercase; }
+  input.code::placeholder { letter-spacing: 0.06em; opacity: 0.55; }
   form button { flex: none; padding: 9px 18px; border: 0; background: #f2996a; color: #0b141a; }
   :focus-visible { outline: 2px solid #6fcfc1; outline-offset: 2px; }
   .small { margin: 14px 0 0; color: #bccdd3; font-size: 12.5px; text-align: center; }
@@ -156,8 +159,8 @@
     </dl>
     <div class="links"><span>Radio <b id="radio">…</b></span><span>Key <b id="key">…</b></span></div>
     <form id="form" hidden>
-      <input id="paste" placeholder="Paste your key" autocomplete="off" spellcheck="false" aria-label="Your key" />
-      <button>Save</button>
+      <input id="paste" autocomplete="off" spellcheck="false" />
+      <button id="join"></button>
     </form>
     <div class="buttons">
       <button id="pause" type="button">Pause</button>
@@ -176,7 +179,7 @@
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const types = { 0: "Request", 1: "Response", 2: "Direct message", 3: "Ack", 4: "Advert", 5: "Channel message", 6: "Channel data", 7: "Anonymous request", 8: "Path", 9: "Trace", 15: "Custom" };
   const from = ['path("M58 150Q150 20 270 58")', 'path("M353 140Q340 40 270 58")'];
-  let state = null, changing = false, playing = Promise.resolve(), left = 0, turn = 0, flash = "";
+  let state = null, changing = false, whole = false, playing = Promise.resolve(), left = 0, turn = 0, flash = "";
 
   const put = (id, text, tone = "") => { $(id).textContent = text; $(id).className = tone; };
   const count = (n) => `${n} ${n === 1 ? "packet" : "packets"}`;
@@ -191,11 +194,26 @@
     return parts.concat(t && `${t} ago`).filter(Boolean).join(", ");
   };
 
+  const needs = (s) => s.key === "none" || s.key === "refused";
+  const asking = (s) => s.code !== "checking" && (changing || needs(s));
+  // The box takes a code or a whole key either way; this only changes how it looks.
+  function box(s) {
+    $("form").hidden = !asking(s);
+    $("paste").className = whole ? "" : "code";
+    $("paste").placeholder = whole ? "Paste your key" : "Your code";
+    $("paste").setAttribute("aria-label", whole ? "Your key" : "Your code");
+    $("join").textContent = whole ? "Save" : "Join";
+    $("change").textContent = !asking(s) ? "Change key" : !needs(s) ? "Cancel" : whole ? "I have a code" : "I have a key";
+    $("change").disabled = s.code === "checking";
+  }
+
   // The one line that matters most now.
   function headline(s) {
     if (!s) return ["Agent not running", "Open it again to carry on"];
-    if (s.key === "none") return ["Welcome", "Paste your key below to begin"];
-    if (s.key === "refused") return ["Key not accepted", "Check it, then paste it in again"];
+    if (s.code === "checking") return ["Checking your code", s.online ? "This takes a moment" : "Waiting for the internet"];
+    if (s.code === "refused" && asking(s)) return ["Code not accepted", "Check it, or ask us for a new one"];
+    if (s.key === "none") return ["Welcome", whole ? "Paste your key below to begin" : "Type in the code we sent you"];
+    if (s.key === "refused") return ["Key not accepted", whole ? "Check it, then paste it in again" : "Ask us for a new code"];
     if (s.paused) return ["Paused", "Nothing is kept or sent"];
     if (s.clockWrong) return ["Waiting", "This computer's clock needs setting"];
     if (!s.radio) return ["Looking for your radio", "Plug it in by USB"];
@@ -268,15 +286,16 @@
     if (was && s.sends > was.sends) play(() => sent(s.sent));
     if (!left) tell();
     put("radio", s.paused ? "Paused" : s.radio ? "Connected" : "Looking for it…", !s.paused && s.radio ? "good" : "bad");
-    const keys = { none: ["Not set", "bad"], unchecked: ["Checking…", ""], ok: [s.name || "Accepted", "good"], refused: ["Not accepted", "bad"] };
-    put("key", ...keys[s.key]);
+    const keys = { none: ["Not yet", "bad"], unchecked: ["Checking…", ""], ok: [s.name || "Accepted", "good"], refused: ["Not accepted", "bad"] };
+    put("key", ...keys[s.code === "checking" ? "unchecked" : s.key]);
     put("today", String(s.today));
     put("waiting", String(s.waiting));
     put("sent", s.lastSent ? ago(s.lastSent, "Now") : "–");
     $("newer").textContent = s.newer;
     $("update").hidden = !s.newer;
     $("clock").hidden = !s.clockWrong;
-    $("form").hidden = !(changing || s.key === "none" || s.key === "refused");
+    if (was?.code === "checking" && !s.code) { changing = false; $("paste").value = ""; }
+    box(s);
     $("pause").textContent = s.paused ? "Resume" : "Pause";
     $("minimise").hidden = !s.tray;
     fit();
@@ -294,10 +313,16 @@
   const away = (otherwise) => { window.close(); setTimeout(() => ($("note").textContent = otherwise), 400); };
   $("form").onsubmit = async (e) => {
     e.preventDefault();
-    if (await press("/key", $("paste").value)) { $("paste").value = ""; changing = false; }
+    const typed = $("paste").value.trim();
+    if (await press("/key", typed) && /^hc-/i.test(typed)) { $("paste").value = ""; changing = false; }
     void show();
   };
-  $("change").onclick = () => { changing = !changing; void show(); };
+  $("change").onclick = () => {
+    if (state && needs(state)) whole = !whole;
+    else { changing = !changing; whole = false; }
+    $("paste").value = $("note").textContent = "";
+    void show();
+  };
   $("pause").onclick = async () => { await press(state?.paused ? "/resume" : "/pause"); void show(); };
   $("minimise").onclick = () => away("Close this window: the agent keeps running, as the icon by the clock.");
   $("quit").onclick = async () => { if (await press("/quit")) away("The agent has stopped. You can close this window."); };
